@@ -1,5 +1,5 @@
 from aiogram.types import User as TelegramUser
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.models import User
@@ -11,6 +11,17 @@ def _full_name(tg_user: TelegramUser) -> str:
 
 async def get_user(session: AsyncSession, telegram_id: int) -> User | None:
     return await session.scalar(select(User).where(User.telegram_id == telegram_id))
+
+
+async def list_active_users(session: AsyncSession) -> list[User]:
+    """Пользователи с включённым поиском, заполненным стеком и ключевыми словами."""
+    stmt = select(User).where(
+        User.search_enabled.is_(True),
+        User.stack.is_not(None),
+        func.length(func.trim(User.stack)) > 0,
+        func.cardinality(User.tags) > 0,
+    )
+    return list(await session.scalars(stmt))
 
 
 async def upsert_user(session: AsyncSession, tg_user: TelegramUser) -> User:

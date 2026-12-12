@@ -23,7 +23,7 @@ BOT_TOKEN = "8573475225:AAHfOmOYHAj74RBgcwiUp_ly8rIG-99S5fU"
 DATABASE_URL = "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/mydb"
 
 if not BOT_TOKEN or "В" in BOT_TOKEN:
-    raise ValueError("Не указан токен Telegram-бота!")
+    raise ValueError("No token")
 
 if "779779779" in DATABASE_URL:
     raise ValueError("PostgreSQL!")

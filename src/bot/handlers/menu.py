@@ -26,15 +26,19 @@ def parse_tags(text: str) -> list[str]:
 
 
 def render_profile(user: User) -> str:
-    status = "🟢 включен" if user.search_enabled else "🔴 выключен"
-    stack = escape(user.stack) if user.stack else "ещё не заполнено"
-    tags = escape(", ".join(user.tags)) if user.tags else "ещё не заполнено"
-    return f"👤 <b>Мой профиль</b>\n\nПоиск: {status}\nСтек: {stack}\nТеги: {tags}"
+    status = "🟢 увімкнено" if user.search_enabled else "🔴 вимкнено"
+    stack = escape(user.stack) if user.stack else "ще не заповнено"
+    tags = escape(", ".join(user.tags)) if user.tags else "ще не заповнено"
+    return f"👤 <b>Мій профіль</b>\n\nПошук: {status}\nСпеціалізація: {stack}\nКлючові слова: {tags}"
 
 
 async def ask_stack(message: Message, state: FSMContext) -> None:
     await state.set_state(ProfileSetup.stack)
-    await message.answer("Опиши свой стек и опыт одним сообщением.")
+    await message.answer(
+        "🛠 <b>Чим ти займаєшся?</b>\n\n"
+        "Опиши одним повідомленням свою спеціалізацію та досвід.\n"
+        "<i>Наприклад: UX/UI дизайнер, 3 роки досвіду, Figma, мобільні застосунки</i>"
+    )
 
 
 @router.message(F.text == BTN_PROFILE)
@@ -62,9 +66,9 @@ async def switch_search(message: Message, session: AsyncSession, state: FSMConte
     user = await upsert_user(session, message.from_user)
     user = await set_search(session, user, enabled=message.text == BTN_SEARCH_OFF)
     if user.search_enabled:
-        text = "🟢 Поиск включен. Буду присылать подходящие заказы."
+        text = "🟢 Пошук увімкнено. Натискай «🔍 Знайти замовлення»."
     else:
-        text = "🔴 Поиск выключен. Рассылка остановлена."
+        text = "🔴 Пошук вимкнено."
     await message.answer(text, reply_markup=main_menu(user.search_enabled))
 
 
@@ -72,31 +76,38 @@ async def switch_search(message: Message, session: AsyncSession, state: FSMConte
 async def save_stack(message: Message, state: FSMContext) -> None:
     stack = message.text.strip()
     if not stack:
-        await message.answer("Напиши описание стека текстом.")
+        await message.answer("Опиши свою спеціалізацію текстом.")
         return
     await state.update_data(stack=stack)
     await state.set_state(ProfileSetup.tags)
-    await message.answer("Напиши ключевые слова через запятую.\nНапример: python, aiogram, postgresql")
+    await message.answer(
+        "🔑 <b>Ключові слова</b>\n\n"
+        "Напиши через кому слова, за якими шукати замовлення.\n"
+        "<i>Наприклад: python, aiogram, дизайн, ux, моушн</i>"
+    )
 
 
 @router.message(ProfileSetup.tags, F.text)
 async def save_tags(message: Message, session: AsyncSession, state: FSMContext) -> None:
     tags = parse_tags(message.text)
     if not tags:
-        await message.answer("Нужен хотя бы один тег. Напиши слова через запятую.")
+        await message.answer("Потрібне хоча б одне слово. Напиши їх через кому.")
         return
     data = await state.get_data()
     user = await upsert_user(session, message.from_user)
     await save_skills(session, user, data["stack"], tags)
     await state.clear()
-    await message.answer("✅ Профиль сохранен!", reply_markup=main_menu(user.search_enabled))
+    await message.answer(
+        "✅ Профіль збережено! Тепер натисни «🔍 Знайти замовлення».",
+        reply_markup=main_menu(user.search_enabled),
+    )
 
 
 @router.message(ProfileSetup.stack)
 async def stack_not_text(message: Message) -> None:
-    await message.answer("Напиши описание стека текстом.")
+    await message.answer("Опиши свою спеціалізацію текстом.")
 
 
 @router.message(ProfileSetup.tags)
 async def tags_not_text(message: Message) -> None:
-    await message.answer("Напиши ключевые слова текстом через запятую.")
+    await message.answer("Напиши ключові слова текстом через кому.")
